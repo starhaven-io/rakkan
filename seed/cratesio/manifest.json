@@ -1,9 +1,9 @@
 {
   "source": "crates.io daily database dump",
   "source_url": "https://static.crates.io/db-dump.tar.gz",
-  "archive_sha256": "f1c54c9128c2f086e3d4e30f8e625d84b50afa89ccb27c61b6acb5abc6ff8eb5",
-  "dump_taken_at": "2026-11-23T02:00:12.622905633Z",
-  "source_commit": "3fa0314dd4ff9a8d9c97e7dc3c09df4200428af9",
+  "archive_sha256": "150a1548c3cfec50d9caee4f4304ea7d08e3238f2b63b9e758e3cb0f3e64f65d",
+  "dump_taken_at": "2026-11-30T02:00:09.150580607Z",
+  "source_commit": "baa627221b55560b52f8d441132baf2a4bb9e139",
   "built_by": "research/build_cratesio_seed.rb",
   "tracked_set": "top 1000 crates by total downloads (crate_downloads.csv)",
   "provenance": "not present in the database dump; seeded versions remain unchecked"
