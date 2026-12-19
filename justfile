@@ -37,7 +37,7 @@ export-d1:
 
 # Load the export into the site's local D1 (requires `just install-site`)
 site-db: export-d1
-    cd site && WRANGLER_WRITE_LOGS=false ./node_modules/.bin/wrangler d1 execute rakkan --local --file=../db/d1_export.sql > /dev/null
+    cd site && WRANGLER_WRITE_LOGS=false ./node_modules/.bin/wrangler d1 execute rakkan --local --persist-to=.cloudflare/state --file=../db/d1_export.sql > /dev/null
 
 # Run
 

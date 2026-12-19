@@ -33,6 +33,7 @@ system("npm", "ci", "--strict-allow-scripts", chdir: "site", exception: true)
 announce "Exporting to the site's local D1..."
 system(engine_env, "bundle", "exec", "rake", "export:d1", exception: true)
 system({ "WRANGLER_WRITE_LOGS" => "false" }, "./node_modules/.bin/wrangler", "d1", "execute",
-       "rakkan", "--local", "--file=../db/d1_export.sql", chdir: "site", out: File::NULL, exception: true)
+       "rakkan", "--local", "--persist-to=.cloudflare/state", "--file=../db/d1_export.sql",
+       chdir: "site", out: File::NULL, exception: true)
 
 announce "🌸 Setup complete. Start the site with: just dev"

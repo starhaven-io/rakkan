@@ -147,7 +147,7 @@ jobs:
         working-directory: site
         run: npm run deploy:dry
         env:
-          WRANGLER_SEND_METRICS: "false"
+          CF_SEND_TELEMETRY: "false"
 
   zizmor:
     name: zizmor

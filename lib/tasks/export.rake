@@ -6,7 +6,7 @@ namespace :export do
   # The Workers site reads a D1 database; D1 is SQLite, so the export is the
   # app database's own DDL (from sqlite_master) plus batched INSERT
   # statements, written in foreign-key order. Loaded with:
-  #   cd site && npx wrangler d1 execute rakkan --local --file=../db/d1_export.sql
+  #   just site-db
   desc "Write db/d1_export.sql for the Workers site's D1 database"
   task :d1 do
     require "hanami/boot"
