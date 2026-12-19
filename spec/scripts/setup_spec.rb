@@ -40,7 +40,7 @@ RSpec.describe "bin/setup" do
           "bundle exec rake ingest:seed", "bundle exec rake ingest:seed[cratesio]", "bundle exec rake snapshot:take",
           "node scripts/check-npm-install-policy.mjs site", "npm ci --strict-allow-scripts",
           "bundle exec rake export:d1",
-          "wrangler d1 execute rakkan --local --file=../db/d1_export.sql"
+          "wrangler d1 execute rakkan --local --persist-to=.cloudflare/state --file=../db/d1_export.sql"
         ]
       )
     end

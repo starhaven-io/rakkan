@@ -13,6 +13,7 @@ site/node_modules/
 site/dist/
 coverage/
 site/.wrangler/
+site/.cloudflare/
 .wrangler/
 site/.astro/
 spec/examples.txt
