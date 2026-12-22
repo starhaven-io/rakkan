@@ -83,6 +83,13 @@ the child is still queued, pending, requested, or waiting for environment
 approval, that protected child remains authoritative and reports its own
 eventual result.
 
+When a listener fails without a refresh result, for example because it cannot
+identify the run it dispatched, it opens or comments on the same failure issue
+Refresh Data uses for that registry. The next successful refresh closes it. A
+refresh that ran and failed has already reported itself, so the listener stays
+quiet. crates.io has no scheduled refresh: re-run the failed listener, or its
+merged seed waits for the next one.
+
 ## Protected data refresh
 
 `Refresh Data` is the sole routine production D1 publisher; `Roll back D1` is

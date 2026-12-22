@@ -29,8 +29,11 @@ jobs:
       actions: write # required to dispatch Refresh Data
       contents: read # required to bind the dispatch to the current main SHA
       pull-requests: read # required to verify the merged PR's complete file list
+    outputs:
+      refresh_reported: ${{ steps.dispatch.outputs.refresh_reported }}
     steps:
       - name: Verify merged seed update and dispatch refresh
+        id: dispatch
         env:
           GH_TOKEN: ${{ github.token }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
@@ -61,6 +64,7 @@ jobs:
           fi
 
           for attempt in 1 2 3; do
+            echo "refresh_reported=false" >> "${GITHUB_OUTPUT}"
             main_sha="$(gh api "repos/${REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
             comparison="$(gh api "repos/${REPOSITORY}/compare/${MERGE_SHA}...${main_sha}" --jq '.status')"
             if [[ "${comparison}" != "identical" && "${comparison}" != "ahead" ]]; then
@@ -104,7 +108,13 @@ jobs:
                 elif $job.status == "completed" then $job.conclusion
                 else null end // ""
               ' <<< "${details}")"
-              [[ "${status}" != "completed" || -n "${conclusion}" ]] && break
+              reporting="$(jq -r '
+                [.jobs[] | select(.name == "Open/close refresh issue")][0] as $job |
+                if $job == null then "missing"
+                elif $job.status == "completed" then $job.conclusion
+                else null end // ""
+              ' <<< "${details}")"
+              [[ "${status}" != "completed" || ( -n "${conclusion}" && -n "${reporting}" ) ]] && break
               sleep 10
             done
             if [[ "${status}" != "completed" ]]; then
@@ -118,6 +128,9 @@ jobs:
                 echo "The protected run is still ${status}; it remains authoritative and will report its own result."
               } >> "${GITHUB_STEP_SUMMARY}"
               exit 0
+            fi
+            if [[ "${reporting}" == "success" ]]; then
+              echo "refresh_reported=true" >> "${GITHUB_OUTPUT}"
             fi
             if [[ -z "${conclusion}" ]]; then
               echo "::error::could not resolve the refresh result of completed run ${refresh_run_id}"
@@ -145,3 +158,55 @@ jobs:
             echo
             echo "The RubyGems refresh completed for exact main SHA \`${main_sha}\`, which contains the reviewed merge."
           } >> "${GITHUB_STEP_SUMMARY}"
+
+  listener-issue:
+    name: Report listener failure
+    needs: dispatch
+    # A refresh that ran files its own issue; only failures it cannot see are reported here.
+    if: ${{ always() && (needs.dispatch.result == 'failure' || needs.dispatch.result == 'cancelled') && needs.dispatch.outputs.refresh_reported != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write # required to find, create, and comment on the failure issue
+    steps:
+      - name: Open or update refresh issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          # The title Refresh Data uses, so its next success closes this issue too.
+          ISSUE_TITLE: Refresh data workflow failing (rubygems)
+          LISTENER_RESULT: ${{ needs.dispatch.result }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          retry_gh() {
+            local attempt output
+            for attempt in 1 2 3; do
+              if output="$(gh "$@")"; then
+                printf '%s\n' "${output}"
+                return 0
+              fi
+              if [[ "${attempt}" -lt 3 ]]; then
+                echo "::warning::gh $1 failed on attempt ${attempt}; retrying in 5 seconds" >&2
+                sleep 5
+              fi
+            done
+            return 1
+          }
+
+          numbers="$(retry_gh api --paginate --method GET "repos/${GH_REPO}/issues" \
+            -f state=open \
+            -f 'creator=github-actions[bot]' \
+            -f per_page=100 \
+            --jq '.[] | select(.title == env.ISSUE_TITLE and (has("pull_request") | not)) | .number')"
+          number="${numbers%%$'\n'*}"
+          message="$(printf 'The RubyGems seed merge listener ended in %s without a refresh result: %s\n\nThe merged seed (%s) may not be published. Re-run the listener to dispatch its refresh again.' \
+            "${LISTENER_RESULT}" "${RUN_URL}" "${PR_URL}")"
+
+          if [[ -n "${number}" ]]; then
+            retry_gh issue comment "${number}" --body "${message}" </dev/null
+          else
+            retry_gh issue create --title "${ISSUE_TITLE}" --body "${message}
+
+          Filed automatically by refresh-rubygems-after-seed-merge.yml; the next successful refresh closes this issue." </dev/null
+          fi
