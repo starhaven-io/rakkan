@@ -11,8 +11,6 @@ module Rakkan
 
       def provenant = exclude(provenance_kind: nil)
 
-      def newest_first = order { published_at.desc }
-
       def tracked_release_dataset(registry_id, available_since: nil)
         versions = dataset.join(:packages, id: :package_id)
                           .where(Sequel[:packages][:registry_id] => registry_id,

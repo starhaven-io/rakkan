@@ -145,21 +145,6 @@ RSpec.describe Ingestion::Operations::RefreshProvenance, :db do
       .to eq(Time.utc(2026, 5, 1))
   end
 
-  it "clears stored provenance when the registry stops reporting it" do
-    registry = create_registry!
-    pkg = create_package!(registry, name: "psych", first_provenant_at: Time.utc(2026, 5, 1))
-    stale = create_version!(pkg, number: "5.1.0", published_at: Time.utc(2026, 5, 1),
-                                 provenance:, provenance_checked_at: Time.utc(2026, 1, 1))
-    adapter = FakeProvenanceAdapter.new(responses: {}) # registry now reports nothing
-
-    operation.call(stale_after: 3600, adapter:)
-
-    row = versions.by_pk(stale).one
-    expect(row).to include(provenance_kind: nil, provenance_provider: nil,
-                           source_repository: nil, attestation_count: 0)
-    expect(Hanami.app["repos.package_repo"].find(registry.id, "psych").first_provenant_at).to be_nil
-  end
-
   it "only checks versions belonging to the adapter's registry" do
     create_registry!
     other = create_registry!(name: "cratesish")
@@ -373,29 +358,6 @@ RSpec.describe Ingestion::Operations::RefreshProvenance, :db do
 
     expect(result.value!).to eq(checked: 0, provenant: 0, settled: 0, waived: 0, errors: 1, remaining: 1)
     expect(versions.by_pk(malformed).one[:provenance_checked_at]).to be_nil
-  end
-
-  it "removes a stale positive claim when its exact recheck is waived as unknown" do
-    registry = create_registry!
-    pkg = create_package!(registry, name: "psych", first_provenant_at: Time.utc(2026, 1, 1))
-    stale = create_version!(
-      pkg, number: "5.1.0", provenance:, provenance_checked_at: Time.utc(2026, 1, 1)
-    )
-    adapter = FakeProvenanceAdapter.new
-    allow(adapter).to receive(:fetch_provenance).and_raise(
-      Ingestion::HTTPClient::NotFoundError, "version is no longer exposed"
-    )
-    entry = Ingestion::ProvenanceWaivers::Entry.new(
-      registry: "rubygems", package: "psych", number: "5.1.0", platform: "ruby",
-      reason: "Registry permanently omits this historical version", expires_on: Date.new(2026, 12, 1)
-    )
-
-    operation.call(
-      stale_after: 3600, adapter:, waivers: Ingestion::ProvenanceWaivers.new([entry])
-    )
-
-    expect(versions.by_pk(stale).one).to include(provenance_kind: nil, provenance_checked_at: nil)
-    expect(Hanami.app["repos.package_repo"].find(registry.id, "psych").first_provenant_at).to be_nil
   end
 
   it "fails cleanly for an unknown registry" do

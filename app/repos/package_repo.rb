@@ -3,44 +3,24 @@
 module Rakkan
   module Repos
     class PackageRepo < Rakkan::DB::Repo
-      # LIKE/GLOB metacharacters that must not act as wildcards in user input.
-      LIKE_WILDCARDS = /[\\%_]/
-
       def find(registry_id, name)
         packages.where(registry_id:, name:).one
       end
 
-      def search(registry_id, query, limit: 50)
-        escaped = query.gsub(LIKE_WILDCARDS) { |c| "\\#{c}" }
-        packages
-          .tracked
-          .where(registry_id:)
-          .where { name.ilike("%#{escaped}%") }
-          .order { downloads_total.desc }
-          .limit(limit)
-          .to_a
-      end
-
-      def top_by_downloads(registry_id, limit: 25)
-        packages.tracked.where(registry_id:).by_rank.limit(limit).to_a
-      end
-
-      def all_tracked(registry_id)
-        packages.tracked.where(registry_id:).by_rank.to_a
-      end
-
-      def recent_conversions(registry_id, limit: 10)
-        packages
-          .tracked
-          .where(registry_id:)
-          .provenant
-          .order { first_provenant_at.desc }
-          .limit(limit)
-          .to_a
-      end
-
-      def versions_of(package_id)
-        package_versions.where(package_id:).newest_first.to_a
+      # The one definition of adoption: the earliest non-yanked release with
+      # provenance. A yanked version never counts, even though its row keeps the
+      # provenance observed before the yank. Plain SQL via the Sequel db handle
+      # because ROM's DSL has no correlated-subquery update.
+      def recompute_first_provenant_at(registry_id)
+        packages.dataset.db.run(<<~SQL)
+          UPDATE packages
+          SET first_provenant_at = (
+            SELECT MIN(pv.published_at) FROM package_versions pv
+            WHERE pv.package_id = packages.id AND pv.provenance_kind IS NOT NULL
+              AND pv.yanked = 0
+          )
+          WHERE registry_id = #{Integer(registry_id)}
+        SQL
       end
     end
   end

@@ -126,10 +126,8 @@ exact waiver candidates are probed outside the ordinary per-attempt limit so
 they cannot starve normal provenance work. The exception applies only when that
 exact request returns 404, leaves the row unchecked, and excludes the unresolved
 version from snapshot version counts. Malformed successful
-responses and transport failures still block publication. If a stale positive
-claim is rechecked and receives the waived 404, the claim is cleared while the
-row returns to unchecked state. Remove the waiver as soon as the registry
-exposes the version or the tracked set no longer needs it.
+responses and transport failures still block publication. Remove the waiver as
+soon as the registry exposes the version or the tracked set no longer needs it.
 The refresh wrapper captures one UTC run date and passes it to every refresh
 attempt and the final snapshot. A waiver cannot change status between those
 subprocesses if the run crosses midnight.

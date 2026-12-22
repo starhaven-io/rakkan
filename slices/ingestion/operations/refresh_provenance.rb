@@ -18,6 +18,7 @@ module Ingestion
       include Deps[
         "adapters.rubygems",
         "repos.registry_repo",
+        "repos.package_repo",
         "relations.packages",
         "relations.package_versions"
       ]
@@ -27,8 +28,7 @@ module Ingestion
         workflow_ref: nil, commit_sha: nil, run_url: nil, attestation_count: 0
       }.freeze
 
-      def call(limit: 50, stale_after: nil, adapter: rubygems,
-               waiver_date: Time.now.utc.to_date, waivers: nil)
+      def call(limit: 50, adapter: rubygems, waiver_date: Time.now.utc.to_date, waivers: nil)
         registry = registry_repo.by_name(adapter.registry_slug)
         raise ArgumentError, "registry #{adapter.registry_slug} is not seeded; run ingest:seed first" unless registry
 
@@ -42,18 +42,13 @@ module Ingestion
         errors = 0
         waived_ids = []
 
-        candidate_batches(
-          registry.id, stale_after, limit, available_since, now, waivers, adapter.registry_slug
-        ).each do |name, rows|
+        candidate_batches(registry.id, limit, available_since, waivers, adapter.registry_slug).each do |name, rows|
           adapter.each_provenance(name:, versions: rows) do |row, provenance, error|
             if error
               waiver = waiver_for(waivers, adapter.registry_slug, name, row, error)
               if waiver
                 waived += 1
                 waived_ids << row[:id]
-                package_versions.by_pk(row[:id]).command(:update).call(
-                  NO_PROVENANCE.merge(provenance_checked_at: nil, updated_at: now)
-                )
                 warn_waived_not_found(name, row, waiver)
                 next
               end
@@ -71,8 +66,8 @@ module Ingestion
           end
         end
 
-        recompute_first_provenant_at(registry.id)
-        remaining_scope = candidate_scope(registry.id, stale_after, available_since, now)
+        package_repo.recompute_first_provenant_at(registry.id)
+        remaining_scope = candidate_scope(registry.id, available_since)
         remaining_scope = remaining_scope.exclude(Sequel[:package_versions][:id] => waived_ids) unless waived_ids.empty?
         remaining = remaining_scope.count
         { checked:, provenant: found, settled:, waived:, errors:, remaining: }
@@ -96,11 +91,11 @@ module Ingestion
                         .update(**NO_PROVENANCE, provenance_checked_at: now, updated_at: now)
       end
 
-      # Unchecked (or stale) versions of this registry's tracked packages,
+      # Unchecked versions of this registry's tracked packages,
       # newest first so fresh releases get provenance quickly. Sequel join
       # because the package name lives on packages.
-      def candidates(registry_id, stale_after, limit, available_since, now, waivers, registry_slug)
-        scope = candidate_scope(registry_id, stale_after, available_since, now)
+      def candidates(registry_id, limit, available_since, waivers, registry_slug)
+        scope = candidate_scope(registry_id, available_since)
         registry_waivers = waivers.for_registry(registry_slug)
         return ordered_candidates(scope).limit(limit).to_a if registry_waivers.empty?
 
@@ -110,12 +105,8 @@ module Ingestion
         ordinary + waiver_probes
       end
 
-      def candidate_batches(registry_id, stale_after, limit, available_since, now, waivers, registry_slug)
-        candidates(
-          registry_id, stale_after, limit, available_since, now, waivers, registry_slug
-        ).group_by do |row|
-          row[:name]
-        end
+      def candidate_batches(registry_id, limit, available_since, waivers, registry_slug)
+        candidates(registry_id, limit, available_since, waivers, registry_slug).group_by { |row| row[:name] }
       end
 
       def ordered_candidates(scope)
@@ -144,30 +135,9 @@ module Ingestion
 
       # The workflow consumes this count from the operation result instead of
       # maintaining a second copy of the eligibility rules in shell SQL.
-      def candidate_scope(registry_id, stale_after, available_since, now)
-        ds = package_versions.tracked_release_dataset(registry_id, available_since:)
-        if stale_after
-          ds.where do
-            (Sequel[:package_versions][:provenance_checked_at] =~ nil) |
-              (Sequel[:package_versions][:provenance_checked_at] < now - stale_after)
-          end
-        else
-          ds.where(Sequel[:package_versions][:provenance_checked_at] => nil)
-        end
-      end
-
-      # A yanked version never counts toward adoption, even though its row
-      # keeps the provenance observed before the yank.
-      def recompute_first_provenant_at(registry_id)
-        package_versions.dataset.db.run(<<~SQL)
-          UPDATE packages
-          SET first_provenant_at = (
-            SELECT MIN(pv.published_at) FROM package_versions pv
-            WHERE pv.package_id = packages.id AND pv.provenance_kind IS NOT NULL
-              AND pv.yanked = 0
-          )
-          WHERE registry_id = #{Integer(registry_id)}
-        SQL
+      def candidate_scope(registry_id, available_since)
+        package_versions.tracked_release_dataset(registry_id, available_since:)
+                        .where(Sequel[:package_versions][:provenance_checked_at] => nil)
       end
 
       def warn_provenance_error(name, row, error)

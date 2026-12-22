@@ -181,16 +181,6 @@ export async function registryByName(db: D1, name: string): Promise<Registry | n
     .first<Registry>();
 }
 
-export async function latestSnapshot(db: D1, registryId: number): Promise<Snapshot | null> {
-  return db
-    .prepare(
-      `SELECT taken_on, tracked_packages, provenant_packages, tracked_versions, provenant_versions
-         FROM adoption_snapshots WHERE registry_id = ? ORDER BY taken_on DESC LIMIT 1`,
-    )
-    .bind(registryId)
-    .first<Snapshot>();
-}
-
 export async function snapshotSeries(db: D1, registryId: number): Promise<Snapshot[]> {
   const { results } = await db
     .prepare(
@@ -325,21 +315,6 @@ export async function packageByName(db: D1, registryId: number, name: string): P
     )
     .bind(registryId, name)
     .first<PackageRow>();
-}
-
-export async function versionsOf(db: D1, registryId: number, name: string): Promise<VersionRow[]> {
-  const { results } = await db
-    .prepare(
-      `SELECT v.number, v.platform, v.published_at, v.prerelease, v.yanked,
-              v.provenance_kind, v.source_repository, v.run_url,
-              v.attestation_count, v.provenance_checked_at
-         FROM package_versions v JOIN packages p ON p.id = v.package_id
-        WHERE p.registry_id = ? AND p.name = ?
-        ORDER BY v.published_at DESC, v.id DESC`,
-    )
-    .bind(registryId, name)
-    .all<VersionRow>();
-  return results;
 }
 
 export async function versionsPage(
