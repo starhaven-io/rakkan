@@ -2,8 +2,15 @@
 import Base from '../layouts/Base.astro';
 import AdoptionHistory from './AdoptionHistory.astro';
 import { getDb } from '../lib/db.ts';
-import { latestReleaseCoverage, recentConversions, registryByName, snapshotSeries, topPackages } from '../lib/d1.ts';
-import { formatCount, packageNoun, percentage, safeHttpsUrl, shortDate } from '../lib/format.ts';
+import {
+  latestReleaseCoverage,
+  recentConversions,
+  registryByName,
+  snapshotSeries,
+  topPackages,
+  unreleasedSince,
+} from '../lib/d1.ts';
+import { formatCount, packageNoun, percentage, safeHttpsUrl, shortDate, unreleasedNote } from '../lib/format.ts';
 import { registrySite, type RegistrySlug } from '../lib/registries.ts';
 
 interface Props {
@@ -14,14 +21,15 @@ const { slug } = Astro.props;
 const site = registrySite(slug);
 const db = getDb();
 const registry = await registryByName(db, slug);
-const [series, coverage, conversions, top] = registry
+const [series, coverage, conversions, top, unreleased] = registry
   ? await Promise.all([
       snapshotSeries(db, registry.id),
       latestReleaseCoverage(db, registry.id),
       recentConversions(db, registry.id),
       topPackages(db, registry.id),
+      unreleasedSince(db, registry.id, site.provenanceAvailability.since),
     ])
-  : ([[], null, [], []] as const);
+  : ([[], null, [], [], 0] as const);
 const snapshot = series[0];
 const negativeSignal = slug === 'rubygems' ? 'attestations' : 'trusted-publisher metadata';
 
@@ -29,6 +37,7 @@ const adoptionRate = snapshot ? percentage(snapshot.provenant_packages, snapshot
 const versionRate = snapshot ? percentage(snapshot.provenant_versions, snapshot.tracked_versions) : 0;
 const packageWord = packageNoun(registry?.name, coverage?.total ?? 2);
 const singularPackage = packageNoun(registry?.name);
+const eligibilityNote = unreleasedNote(site, unreleased);
 const registryUrl = safeHttpsUrl(registry?.url);
 ---
 
@@ -80,6 +89,7 @@ const registryUrl = safeHttpsUrl(registry?.url);
             provenance on a non-yanked release as of{' '}
             <time datetime={snapshot.taken_on}>{shortDate(snapshot.taken_on)}</time>.
           </span>
+          {eligibilityNote && <span class="stat-note">{eligibilityNote}</span>}
         </article>
         <article class="stat-card">
           <span class="stat-label">Latest release coverage</span>

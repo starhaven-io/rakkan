@@ -225,6 +225,25 @@ export async function latestReleaseCoverage(db: D1, registryId: number): Promise
   return row ?? { total: 0, observed: 0, checked_without_evidence: 0, unknown: 0 };
 }
 
+/** Tracked packages whose every non-yanked release predates `since` (YYYY-MM-DD). */
+export async function unreleasedSince(db: D1, registryId: number, since: string): Promise<number> {
+  const row = await db
+    .prepare(
+      // An unknown publish time cannot rule a release out.
+      `SELECT COUNT(*) AS total
+         FROM packages p
+        WHERE p.registry_id = ? AND p.tracked = 1
+          AND NOT EXISTS (
+            SELECT 1 FROM package_versions v
+             WHERE v.package_id = p.id AND v.yanked = 0
+               AND (v.published_at >= ? OR v.published_at IS NULL)
+          )`,
+    )
+    .bind(registryId, since)
+    .first<{ total: number }>();
+  return row?.total ?? 0;
+}
+
 export async function recentConversions(db: D1, registryId: number, limit = 10): Promise<PackageRow[]> {
   const { results } = await db
     .prepare(

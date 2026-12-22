@@ -25,6 +25,7 @@ import {
   trackedPage,
   trackedSummary,
   topPackages,
+  unreleasedSince,
   versionsPage,
   versionsOf,
   type D1,
@@ -240,6 +241,26 @@ test('latest release coverage counts packages once and keeps incomplete checks u
       unknown: 0,
     },
   );
+});
+
+test('unreleased packages are tracked ones with no countable release since the cutoff', async (t) => {
+  const db = database(t);
+  const add = db.sqlite.prepare(`
+    INSERT INTO package_versions
+      (package_id, number, platform, published_at, prerelease, latest, yanked, attestation_count, created_at, updated_at)
+    VALUES (2, ?, 'ruby', ?, 0, 0, ?, 0, '2026-08-20 00:00:00', '2026-08-20 00:00:00')`);
+
+  // rack%literal has no versions yet and rack-main last released on August 20.
+  assert.equal(await unreleasedSince(db, 1, '2026-08-20'), 1);
+  assert.equal(await unreleasedSince(db, 1, '2026-08-21'), 2);
+  assert.equal(await unreleasedSince(db, 2, '2026-08-22'), 0);
+
+  add.run('0.9.0', '2026-08-19 23:59:59.999999', 0);
+  add.run('1.0.0', '2026-08-25 12:00:00', 1);
+  assert.equal(await unreleasedSince(db, 1, '2026-08-20'), 1);
+
+  add.run('1.1.0', null, 0);
+  assert.equal(await unreleasedSince(db, 1, '2026-08-20'), 0);
 });
 
 test('package lists enforce tracking, ordering, and registry boundaries', async (t) => {
