@@ -13,7 +13,6 @@ import {
   exportMetadata,
   healthPayload,
   SchemaVersionError,
-  latestSnapshot,
   latestReleaseCoverage,
   loadPackageDetail,
   packageByName,
@@ -26,7 +25,6 @@ import {
   trackedSummary,
   topPackages,
   versionsPage,
-  versionsOf,
   type D1,
   type D1PreparedStatement,
 } from '../src/lib/d1.ts';
@@ -199,10 +197,8 @@ test('metadata lookup fails closed on missing columns, invalid generations, and 
 test('snapshot queries stay registry-scoped and newest-first', async (t) => {
   const db = database(t);
 
-  const latest = await latestSnapshot(db, 1);
   const snapshots = await snapshotSeries(db, 1);
 
-  assert.equal(latest?.taken_on, '2026-08-17');
   assert.deepEqual(
     snapshots.map((snapshot) => snapshot.taken_on),
     ['2026-08-17', '2026-08-10'],
@@ -272,14 +268,6 @@ test('package lists enforce tracking, ordering, and registry boundaries', async 
 test('version and search queries execute against the exported SQLite shape', async (t) => {
   const db = database(t);
 
-  assert.deepEqual(
-    (await versionsOf(db, 1, 'rack-main')).map((version) => version.number),
-    ['2.0.0', '1.0.0'],
-  );
-  assert.deepEqual(
-    (await versionsOf(db, 2, 'rack-main')).map((version) => version.number),
-    ['3.0.0'],
-  );
   const secondPage = await versionsPage(db, 1, 'rack-main', 2, 1);
   assert.equal(secondPage.total, 2);
   assert.equal(secondPage.pageCount, 2);

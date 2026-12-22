@@ -13,8 +13,6 @@ module Rakkan
       def tracked = where(tracked: true)
 
       def provenant = exclude(first_provenant_at: nil)
-
-      def by_rank = order(:rank)
     end
   end
 end

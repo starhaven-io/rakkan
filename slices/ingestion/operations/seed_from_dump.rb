@@ -11,6 +11,7 @@ module Ingestion
       include Deps[
         "adapters.rubygems",
         "repos.registry_repo",
+        "repos.package_repo",
         "relations.registries",
         "relations.packages",
         "relations.package_versions"
@@ -43,7 +44,7 @@ module Ingestion
         attested_refs = seed_attestations.to_h { |att| [att[:version_ref], true] }
         version_count = upsert_versions(ref_to_id, seed_versions, provenance_seed_at, attested_refs, now)
         attested_count = apply_attestations(registry.id, seed_attestations, provenance_seed_at, now)
-        recompute_first_provenant_at(registry.id)
+        package_repo.recompute_first_provenant_at(registry.id)
         advance_feed_cursor(registry, seed_at, now)
 
         { packages: package_count, versions: version_count, attested_versions: attested_count }
@@ -147,22 +148,6 @@ module Ingestion
                   .where(id: registry.id)
                   .where(Sequel.|({ feed_synced_at: nil }, Sequel[:feed_synced_at] < seed_at))
                   .update(feed_synced_at: seed_at, updated_at: now)
-      end
-
-      def recompute_first_provenant_at(registry_id)
-        # One statement instead of N queries; plain SQL via the Sequel db
-        # handle because ROM's DSL has no correlated-subquery update. A yanked
-        # version never counts toward adoption, even though its row keeps the
-        # provenance observed before the yank.
-        packages.dataset.db.run(<<~SQL)
-          UPDATE packages
-          SET first_provenant_at = (
-            SELECT MIN(pv.published_at) FROM package_versions pv
-            WHERE pv.package_id = packages.id AND pv.provenance_kind IS NOT NULL
-              AND pv.yanked = 0
-          )
-          WHERE registry_id = #{Integer(registry_id)}
-        SQL
       end
     end
   end
