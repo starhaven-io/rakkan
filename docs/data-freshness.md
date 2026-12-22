@@ -70,6 +70,14 @@ with missing checks or no designated latest release remain unresolved unless
 another latest release already has evidence. RubyGems attestation coverage
 is a lower bound on trusted publishing.
 
+Historical adoption is measured against every tracked package, including those
+that have not released since their registry could record provenance and so could
+not have adopted it. The dashboard states how many there are, counted from the
+current export. A yanked release does not count as a release, and one with an
+unknown publish time is assumed to be recent enough. The cutoff dates are
+November 14, 2024 for RubyGems.org and July 4, 2025 for crates.io;
+[DATA_SOURCES.md](../DATA_SOURCES.md) records the evidence for each.
+
 Scheduled seed and refresh workflows maintain one open failure issue per
 operation and close it after recovery. A stale manifest, missing scheduled run,
 or persistent remaining backlog is actionable even when the public site still

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { REGISTRY_SLUGS, registrySite, registrySlugForPath } from '../src/lib/registries.ts';
@@ -40,6 +41,16 @@ test('registry-specific explanations describe the provenance signal and observat
   assert.match(cratesio.adoptionDescription('crate'), /trusted-publisher metadata/);
   assert.match(cratesio.historyDescription, /UTC day/);
   assert.match(cratesio.releaseDescription, /Trusted-publisher metadata/);
+});
+
+test('the crates.io provenance date matches the cutoff the engine settles versions with', () => {
+  const adapter = readFileSync(new URL('../../slices/ingestion/adapters/cratesio.rb', import.meta.url), 'utf8');
+  const [, year, month, day] = adapter.match(/PROVENANCE_AVAILABLE_SINCE = Time\.utc\((\d+), (\d+), (\d+)\)/) ?? [];
+
+  assert.equal(
+    registrySite('cratesio').provenanceAvailability.since,
+    [year, month?.padStart(2, '0'), day?.padStart(2, '0')].join('-'),
+  );
 });
 
 test('only the crates.io path segment selects crates.io context', () => {

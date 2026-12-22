@@ -12,15 +12,29 @@ import {
   safeHttpsUrl,
   searchResultSummary,
   shortDate,
+  unreleasedNote,
   utcStamp,
   urlHostname,
 } from '../src/lib/format.ts';
+import { registrySite } from '../src/lib/registries.ts';
 
 test('percentage matches the engine semantics, including decimal halfway values', () => {
   assert.equal(percentage(96, 1000), 9.6);
   assert.equal(percentage(1, 0), 0.0);
   assert.equal(percentage(255, 10000), 2.6); // Ruby Float#round(1) on 2.55
   assert.equal(percentage(664, 104654), 0.6);
+});
+
+test('unreleasedNote dates the cutoff per registry and disappears when nothing is excluded', () => {
+  assert.equal(
+    unreleasedNote(registrySite('rubygems'), 1266),
+    '1,266 tracked gems have no non-yanked release since Nov 14, 2024, when RubyGems.org added attestation support.',
+  );
+  assert.equal(
+    unreleasedNote(registrySite('cratesio'), 1),
+    '1 tracked crate has no non-yanked release since Jul 4, 2025, when crates.io added trusted-publisher metadata.',
+  );
+  assert.equal(unreleasedNote(registrySite('rubygems'), 0), null);
 });
 
 test('formatCount groups thousands', () => {

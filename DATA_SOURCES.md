@@ -68,6 +68,11 @@ handling). Samples: `v1_attestations_sigstore-0.2.3.json` (populated),
 `v1_attestations_rack-3.2.7.json` and `v1_attestations_rubocop-1.89.0.json`
 (both empty; adoption is genuinely partial even among flagship gems).
 
+RubyGems.org gained attestations in
+[rubygems/rubygems.org#4987](https://github.com/rubygems/rubygems.org/pull/4987),
+merged November 14, 2024. An attestation is uploaded with its gem, so a version
+pushed before that date cannot carry one.
+
 The publisher identity is inside the certificate (`verificationMaterial.
 certificate.rawBytes`, base64 DER). Decoding with stdlib OpenSSL yields, for
 sigstore 0.2.3: issuer `https://token.actions.githubusercontent.com`, repo

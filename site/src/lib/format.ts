@@ -1,3 +1,5 @@
+import type { RegistrySite } from './registries.ts';
+
 export function formatCount(value: number | null | undefined): string {
   return (value ?? 0).toLocaleString('en-US');
 }
@@ -48,6 +50,14 @@ export function shortDate(value: string | null | undefined): string {
 export function packageNoun(registryName: string | undefined, count = 1): string {
   const singular = registryName === 'rubygems' ? 'gem' : registryName === 'cratesio' ? 'crate' : 'package';
   return count === 1 ? singular : `${singular}s`;
+}
+
+/** Null when every tracked package has released since provenance became available. */
+export function unreleasedNote(site: RegistrySite, count: number): string | null {
+  if (count === 0) return null;
+  const { since, event } = site.provenanceAvailability;
+  const verb = count === 1 ? 'has' : 'have';
+  return `${formatCount(count)} tracked ${packageNoun(site.slug, count)} ${verb} no non-yanked release since ${shortDate(since)}, when ${event}.`;
 }
 
 export function searchResultSummary(
