@@ -1,9 +1,9 @@
 {
   "source": "rubygems.org weekly public PostgreSQL dump",
-  "source_url": "https://rubygems-dumps.s3.us-west-2.amazonaws.com/production/public_postgresql/2026.12.14.21.21.01/public_postgresql.tar",
-  "dump_key": "production/public_postgresql/2026.12.14.21.21.01/public_postgresql.tar",
-  "dump_taken_at": "2026-12-14T21:21:01Z",
-  "archive_sha256": "aa35831f1317ee1a4defb5fc7969f333283077daeeeb29ea69e5dce3953e7fb9",
+  "source_url": "https://rubygems-dumps.s3.us-west-2.amazonaws.com/production/public_postgresql/2026.12.21.21.21.02/public_postgresql.tar",
+  "dump_key": "production/public_postgresql/2026.12.21.21.21.02/public_postgresql.tar",
+  "dump_taken_at": "2026-12-21T21:21:02Z",
+  "archive_sha256": "c0bf832649b8f4b87d2e8efe053b17d0613a3b1fa46a5ba013d885fff502104c",
   "built_by": "research/build_seed.rb",
   "tracked_set": "top 1000 gems by total downloads (gem_downloads version_id=0 rows)"
 }
