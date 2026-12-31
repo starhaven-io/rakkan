@@ -40,7 +40,8 @@
   "overrides": {
     "css-select": "7.0.0",
     "css-what": "8.1.0",
-    "glob": "14.0.8",
-    "minimatch": "11.0.11"
+    "glob": "15.0.10",
+    "minimatch": "11.0.25",
+    "ws": "8.23.4"
   }
 }
