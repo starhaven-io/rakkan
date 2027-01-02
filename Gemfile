@@ -6,8 +6,8 @@ ruby ">= 4.0.0"
 
 # Headless data engine: the public web tier is site/ (Astro on Workers
 # reading the D1 export). No server, router, view, or mailer gems.
-gem "hanami", "~> 3.0.3"
-gem "hanami-db", "~> 3.0.0"
+gem "hanami", "~> 3.1.0"
+gem "hanami-db", "~> 3.1.0"
 
 gem "dry-operation", ">= 1.0.1"
 gem "dry-types", "~> 1.9"
@@ -24,12 +24,12 @@ group :development, :test do
 end
 
 group :cli, :development, :test do
-  gem "hanami-rspec", "~> 3.0.0"
+  gem "hanami-rspec", "~> 3.1.0"
 end
 
 group :test do
   # Database
   gem "database_cleaner-sequel"
-  gem "simplecov", "~> 1.3", require: false
+  gem "simplecov", "~> 1.4", require: false
   gem "simplecov-cobertura", "~> 4.0", require: false
 end
